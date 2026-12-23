@@ -1,0 +1,165 @@
+ $source = @'
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+class AimPointToggle : Form
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct PhysicalMonitor
+    {
+        public IntPtr Handle;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string Description;
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool RegisterHotKey(
+        IntPtr hWnd, int id, uint modifiers, uint key);
+
+    [DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr MonitorFromPoint(long point, uint flags);
+
+    [DllImport("dxva2.dll")]
+    static extern bool GetNumberOfPhysicalMonitorsFromHMONITOR(
+        IntPtr monitor, out uint count);
+
+    [DllImport("dxva2.dll")]
+    static extern bool GetPhysicalMonitorsFromHMONITOR(
+        IntPtr monitor, uint count,
+        [Out] PhysicalMonitor[] monitors);
+
+    [DllImport("dxva2.dll")]
+    static extern bool GetVCPFeatureAndVCPFeatureReply(
+        IntPtr monitor, byte code,
+        out uint type, out uint current, out uint maximum);
+
+    [DllImport("dxva2.dll")]
+    static extern bool SetVCPFeature(
+        IntPtr monitor, byte code, uint value);
+
+    [DllImport("dxva2.dll")]
+    static extern bool DestroyPhysicalMonitors(
+        uint count, PhysicalMonitor[] monitors);
+
+    PhysicalMonitor[] monitors;
+    NotifyIcon tray;
+
+    public AimPointToggle()
+    {
+        ShowInTaskbar = false;
+        WindowState = FormWindowState.Minimized;
+
+        IntPtr monitor = MonitorFromPoint(0, 1);
+        uint count;
+
+        if (!GetNumberOfPhysicalMonitorsFromHMONITOR(
+            monitor, out count) || count == 0)
+            throw new Exception("Monitor not detected.");
+
+        monitors = new PhysicalMonitor[count];
+
+        if (!GetPhysicalMonitorsFromHMONITOR(
+            monitor, count, monitors))
+            throw new Exception("Cannot access monitor.");
+
+        if (!RegisterHotKey(Handle, 1, 0x4000, 0x78))
+        {
+            DestroyPhysicalMonitors(count, monitors);
+            throw new Exception("F9 is already registered.");
+        }
+
+        tray = new NotifyIcon();
+        tray.Icon = System.Drawing.SystemIcons.Application;
+        tray.Text = "Aim Point Toggle - F9";
+        tray.Visible = true;
+
+        ContextMenu menu = new ContextMenu();
+        menu.MenuItems.Add("Toggle Aim Point",
+            delegate { Toggle(); });
+        menu.MenuItems.Add("Exit",
+            delegate { Close(); });
+
+        tray.ContextMenu = menu;
+    }
+
+    protected override void SetVisibleCore(bool value)
+    {
+        base.SetVisibleCore(false);
+    }
+
+    void Toggle()
+    {
+        uint type, current, maximum;
+
+        if (GetVCPFeatureAndVCPFeatureReply(
+            monitors[0].Handle, 0xFC,
+            out type, out current, out maximum))
+        {
+            uint next = (current & 0x10) == 0
+                ? current | 0x10
+                : current & ~0x10u;
+
+            SetVCPFeature(monitors[0].Handle, 0xFC, next);
+        }
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == 0x0312 && m.WParam.ToInt32() == 1)
+            Toggle();
+
+        base.WndProc(ref m);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        UnregisterHotKey(Handle, 1);
+
+        if (monitors != null)
+            DestroyPhysicalMonitors(
+                (uint)monitors.Length, monitors);
+
+        if (tray != null)
+        {
+            tray.Visible = false;
+            tray.Dispose();
+        }
+
+        base.OnFormClosed(e);
+    }
+
+    [STAThread]
+    static void Main()
+    {
+        try
+        {
+            Application.Run(new AimPointToggle());
+        }
+        catch (Exception e)
+        {
+            MessageBox.Show(e.Message, "Aim Point Toggle");
+        }
+    }
+}
+'@
+
+$desktop = [Environment]::GetFolderPath('Desktop')
+$exe = Join-Path $desktop 'AimPointToggle.exe'
+$src = Join-Path $env:TEMP 'AimPointToggle.cs'
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+$source | Set-Content $src -Encoding UTF8
+
+& $csc /nologo /target:winexe /optimize+ `
+    /reference:System.Windows.Forms.dll `
+    /reference:System.Drawing.dll `
+    "/out:$exe" $src
+
+if ($LASTEXITCODE -eq 0) {
+    Start-Process $exe
+    Write-Host "AimPointToggle is running." -ForegroundColor Green
+}
