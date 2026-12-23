@@ -1,4 +1,4 @@
-## AimPointToggle v1.0.1
+## AimPointToggle
 A lightweight, standalone Windows utility for toggling the hidden hardware Aim Point crosshair on the Lenovo Legion W32-2C monitor.
 Developed by reverse-engineering the monitor's undocumented DDC/CI VCP register, allowing direct control without Lenovo's proprietary software.
 ### Features
