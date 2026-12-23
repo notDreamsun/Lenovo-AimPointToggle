@@ -31,3 +31,14 @@ Confirmed working on the Lenovo Legion W32-2C (LEN68F6). Currently targets the p
 Source code is available in the repository.
 This is an independent, unofficial utility and is not affiliated with Lenovo.
 Feedback, compatibility reports and contributions are welcome.
+
+## Compatibility & Community Contributions
+
+> [!WARNING]
+> This utility was developed specifically for the Lenovo Legion W32-2C (LEN68F6). Compatibility with other monitors is unverified. Undocumented VCP registers may perform different functions on other models.
+
+Community findings are encouraged! If you have discovered relevant DDC/CI registers or Aim Point functionality on another monitor, please share your results in the Discussions tab.
+
+[Submit your findings in GitHub Discussions](https://github.com/notDreamsun/Lenovo-AimPointToggle/discussions/2)
+
+Both successful and unsuccessful findings are welcome.
